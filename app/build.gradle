@@ -20,7 +20,12 @@ android {
     }
     kotlinOptions { jvmTarget = '1.8' }
     buildFeatures { viewBinding true }
-    testOptions { unitTests { includeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all { testLogging { showStandardStreams = true } }
+        }
+    }
     buildTypes { release { minifyEnabled false } }
 }
 
