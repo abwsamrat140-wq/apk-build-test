@@ -1,58 +1,112 @@
 package com.test.mini;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.media.MediaPlayer;
+import android.content.res.AssetFileDescriptor;
+import java.io.IOException;
 
 public class MainActivity extends Activity {
+
+    private MediaPlayer mediaPlayer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        
-        // Root layout
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#F5F5F5"));
-        root.setLayoutParams(new LinearLayout.LayoutParams(
+        // Build UI programmatically
+        LinearLayout rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        rootLayout.setPadding(32, 32, 32, 32);
+        rootLayout.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        root.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        
-        // Title
+
         TextView title = new TextView(this);
-        title.setText("التطبيق الإسلامي");
+        title.setText("تطبيق الأذان");
         title.setTextSize(24);
-        title.setTextColor(Color.parseColor("#2E7D32"));
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        titleParams.setMargins(0, dpToPx(24), 0, dpToPx(24));
+        titleParams.setMargins(0, 0, 0, 48);
         title.setLayoutParams(titleParams);
-        root.addView(title);
-        
-        // Sample content
-        TextView content = new TextView(this);
-        content.setText("بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\n" +
-                "«إِنَّ اللَّهَ وَمَلائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ»\n" +
-                "— سورة الأحزاب: 56");
-        content.setTextSize(16);
-        content.setTextColor(Color.DKGRAY);
-        content.setGravity(Gravity.CENTER);
-        root.addView(content);
-        
-        setContentView(root);
+        rootLayout.addView(title);
+
+        Button playButton = new Button(this);
+        playButton.setText("تشغيل الأذان");
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnParams.setMargins(0, 0, 0, 24);
+        playButton.setLayoutParams(btnParams);
+        rootLayout.addView(playButton);
+
+        Button stopButton = new Button(this);
+        stopButton.setText("إيقاف الأذان");
+        stopButton.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        rootLayout.addView(stopButton);
+
+        setContentView(rootLayout);
+
+        // Initialize MediaPlayer with adhan sound from assets
+        mediaPlayer = new MediaPlayer();
+
+        playButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                playAdhan();
+            }
+        });
+
+        stopButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                stopAdhan();
+            }
+        });
     }
 
-    // Helper method to convert dp to pixels
-    private int dpToPx(int dp) {
-        float density = getResources().getDisplayMetrics().density;
-        return Math.round(dp * density);
+    private void playAdhan() {
+        try {
+            if (mediaPlayer.isPlaying()) {
+                mediaPlayer.stop();
+                mediaPlayer.reset();
+            }
+            AssetFileDescriptor afd = getAssets().openFd("adhan.mp3");
+            mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            mediaPlayer.prepare();
+            mediaPlayer.start();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void stopAdhan() {
+        if (mediaPlayer.isPlaying()) {
+            mediaPlayer.stop();
+            mediaPlayer.reset();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (mediaPlayer != null) {
+            if (mediaPlayer.isPlaying()) {
+                mediaPlayer.stop();
+            }
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
     }
 }
