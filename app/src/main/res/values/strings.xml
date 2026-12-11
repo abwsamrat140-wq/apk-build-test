@@ -1,9 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version=\"1.0\" encoding=\"utf-8\"?>
 <resources>
-    <string name="app_name">ملاحظاتي</string>
-    <string name="camera">التقاط صورة</string>
-    <string name="fetch_data">جلب البيانات</string>
-    <string name="fetch_error">فشل في جلب البيانات</string>
-    <string name="note_title">عنوان الملاحظة</string>
-    <string name="note_content">محتوى الملاحظة</string>
+    <string name=\"app_name\">ملاحظاتي</string>
+    <string name=\"btn_camera\">التقط صورة</string>
+    <string name=\"btn_fetch\">جلب البيانات</string>
+    <string name=\"camera_not_available\">الكاميرا غير متوفرة</string>
+    <string name=\"photo_captured\">تم التقاط الصورة</string>
 </resources>
