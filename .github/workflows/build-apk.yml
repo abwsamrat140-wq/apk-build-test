@@ -5,6 +5,9 @@ on:
     branches: [main]
 permissions:
   contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,10 +20,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - name: Smoke test the launch
-        run: gradle testDebugUnitTest --no-daemon --stacktrace
-      - name: Assemble release
-        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Smoke test the launch, then assemble
+        run: gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace
       - name: Sign the APK
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
