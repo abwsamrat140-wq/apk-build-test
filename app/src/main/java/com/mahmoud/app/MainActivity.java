@@ -1,99 +1,86 @@
 package com.mahmoud.app;
 
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.view.ViewGroup;
 import android.view.View;
+import android.widget.Button;
 import android.widget.Toast;
-
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.room.Room;
-
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.textfield.TextInputEditText;
-
-import java.io.IOException;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.cardview.widget.CardView;
+import java.util.ArrayList;
 import java.util.List;
-
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
 
-    private AppDatabase db;
-    private NoteAdapter adapter;
-    private final Handler main = new Handler(Looper.getMainLooper());
+    private RecyclerView recyclerView;
+    private SimpleAdapter adapter;
+    private List<String> items;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        recyclerView = findViewById(R.id.recyclerView);
+        items = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            items.add(getString(R.string.button_label) + " " + i);
+        }
+        adapter = new SimpleAdapter(items);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        recyclerView.setAdapter(adapter);
+    }
 
-        db = Room.databaseBuilder(getApplicationContext(), AppDatabase.class, "app.db").build();
-        adapter = new NoteAdapter();
+    private static class SimpleAdapter extends RecyclerView.Adapter<SimpleAdapter.ViewHolder> {
 
-        RecyclerView rv = findViewById(R.id.list);
-        rv.setLayoutManager(new LinearLayoutManager(this));
-        rv.setAdapter(adapter);
+        private final List<String> data;
 
-        final TextInputEditText input = findViewById(R.id.input);
-        MaterialButton add = findViewById(R.id.add);
-        add.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                String t = input.getText() == null ? "" : input.getText().toString().trim();
-                if (t.isEmpty()) return;
-                final Note n = new Note(t);
-                new Thread(new Runnable() {
-                    @Override public void run() {
-                        db.noteDao().insert(n);
-                        final List<Note> all = db.noteDao().all();
-                        main.post(new Runnable() {
-                            @Override public void run() {
-                                adapter.setItems(all);
-                                input.setText("");
-                            }
-                        });
-                    }
-                }).start();
+        SimpleAdapter(List<String> data) {
+            this.data = data;
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            CardView cardView = new CardView(parent.getContext());
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(16, 16, 16, 0);
+            cardView.setLayoutParams(lp);
+            cardView.setRadius(12f);
+            cardView.setCardElevation(8f);
+            cardView.setUseCompatPadding(true);
+
+            Button button = new Button(parent.getContext());
+            button.setLayoutParams(new CardView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            button.setAllCaps(false);
+            cardView.addView(button);
+            return new ViewHolder(cardView, button);
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            String text = data.get(position);
+            holder.button.setText(text);
+            holder.button.setOnClickListener(v ->
+                Toast.makeText(v.getContext(), text + " clicked", Toast.LENGTH_SHORT).show()
+            );
+        }
+
+        @Override
+        public int getItemCount() {
+            return data.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            Button button;
+            ViewHolder(View itemView, Button button) {
+                super(itemView);
+                this.button = button;
             }
-        });
-
-        MaterialButton net = findViewById(R.id.net);
-        net.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new Thread(new Runnable() {
-                    @Override public void run() {
-                        String msg;
-                        try {
-                            OkHttpClient c = new OkHttpClient();
-                            Request r = new Request.Builder().url("https://api.github.com/").build();
-                            Response resp = c.newCall(r).execute();
-                            msg = "HTTP " + resp.code();
-                            resp.close();
-                        } catch (IOException e) {
-                            msg = "net error";
-                        }
-                        final String m = msg;
-                        main.post(new Runnable() {
-                            @Override public void run() {
-                                Toast.makeText(MainActivity.this, m, Toast.LENGTH_SHORT).show();
-                            }
-                        });
-                    }
-                }).start();
-            }
-        });
-
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final List<Note> all = db.noteDao().all();
-                main.post(new Runnable() {
-                    @Override public void run() { adapter.setItems(all); }
-                });
-            }
-        }).start();
+        }
     }
 }
