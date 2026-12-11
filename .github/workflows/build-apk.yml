@@ -48,14 +48,21 @@ jobs:
       - name: Publish the APK
         if: github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           TARGET_REPO: ${{ vars.RELEASE_REPO }}
         run: |
           set -e
           REPO="${TARGET_REPO:-$GITHUB_REPOSITORY}"
+          TOK="${PUBLISH_TOKEN:-${{ github.token }}}"
           TAG="build-${GITHUB_RUN_NUMBER}"
           API=https://api.github.com/repos/$REPO
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases" -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\"}" > /dev/null || true
-          ID=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/$TAG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
-          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=app-signed.apk" --data-binary @app-signed.apk > /dev/null
+          echo "publishing $TAG to $REPO"
+          curl -s -X POST -H "Authorization: Bearer $TOK" -H "Accept: application/vnd.github+json" "$API/releases" -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\"}" > /tmp/rel.json
+          ID=$(python3 -c 'import json;print(json.load(open("/tmp/rel.json")).get("id",""))' 2>/dev/null || true)
+          if [ -z "$ID" ]; then
+            ID=$(curl -s -H "Authorization: Bearer $TOK" -H "Accept: application/vnd.github+json" "$API/releases/tags/$TAG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          fi
+          echo "release id $ID"
+          curl -sf -X POST -H "Authorization: Bearer $TOK" -H "Content-Type: application/vnd.android.package-archive" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=app-signed.apk" --data-binary @app-signed.apk > /dev/null
           echo "published $TAG to $REPO"
+          echo "link: https://github.com/$REPO/releases/latest/download/app-signed.apk"
