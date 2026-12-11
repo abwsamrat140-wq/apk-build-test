@@ -14,16 +14,44 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build and sign the APK
-        run: bash build.sh app
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Assemble release
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Sign the APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          UNS=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "unsigned: $UNS"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            PASS="$KS_PASS"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass android -keypass android -alias rel -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mahmoud,O=Me,C=EG"
+            PASS=android
+          fi
+          "$BT/zipalign" -f -p 4 "$UNS" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out app-signed.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify app-signed.apk
+          ls -l app-signed.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: app/app-signed.apk
-      - name: Publish the APK as a public download link
+          path: app-signed.apk
+      - name: Publish the APK
         if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: build ${{ github.run_number }}
-          files: app/app-signed.apk
+        env:
+          GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          TARGET_REPO: ${{ vars.RELEASE_REPO }}
+        run: |
+          set -e
+          REPO="${TARGET_REPO:-$GITHUB_REPOSITORY}"
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          API=https://api.github.com/repos/$REPO
+          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases" -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\"}" > /dev/null || true
+          ID=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/$TAG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=app-signed.apk" --data-binary @app-signed.apk > /dev/null
+          echo "published $TAG to $REPO"
