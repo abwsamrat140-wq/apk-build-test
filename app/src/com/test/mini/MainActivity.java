@@ -1,12 +1,15 @@
 package com.test.mini;
 
-import androidx.appcompat.app.AppCompatActivity;
+import android.app.Activity;
 import android.os.Bundle;
+import android.widget.TextView;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
     @Override
-    protected void onCreate(Bundle b) {
-        super.onCreate(b);
-        int x = 1
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        TextView tv = new TextView(this);
+        tv.setText("Hello World");
+        setContentView(tv);
     }
 }
