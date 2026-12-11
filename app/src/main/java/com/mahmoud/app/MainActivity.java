@@ -1,194 +1,142 @@
 package com.mahmoud.app;
 
-import android.content.Intent;
-import android.os.AsyncTask;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.room.Dao;
-import androidx.room.Database;
-import androidx.room.Entity;
-import androidx.room.Insert;
-import androidx.room.PrimaryKey;
-import androidx.room.Query;
-import androidx.room.Room;
-import androidx.room.RoomDatabase;
 
-import java.io.File;
+import com.google.android.material.button.MaterialButton;
+
 import java.util.ArrayList;
 import java.util.List;
 
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-
 public class MainActivity extends AppCompatActivity {
 
-    private RecyclerView recyclerView;
-    private NoteAdapter noteAdapter;
-    private NoteDatabase db;
-    private File pendingPhoto;
-    private ActivityResultLauncher<Intent> cameraLauncher;
+    private TextView tvDisplay;
+    private RecyclerView rvHistory;
+    private HistoryAdapter historyAdapter;
+    private final List<String> historyList = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        recyclerView = findViewById(R.id.recyclerView);
-        Button btnCamera = findViewById(R.id.btnCamera);
-        Button btnFetch = findViewById(R.id.btnFetch);
+        tvDisplay = findViewById(R.id.tvDisplay);
+        rvHistory = findViewById(R.id.rvHistory);
 
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        noteAdapter = new NoteAdapter(new ArrayList<>());
-        recyclerView.setAdapter(noteAdapter);
+        // Setup RecyclerView for calculation history
+        historyAdapter = new HistoryAdapter(historyList);
+        rvHistory.setLayoutManager(new LinearLayoutManager(this));
+        rvHistory.setAdapter(historyAdapter);
 
-        db = Room.databaseBuilder(getApplicationContext(), NoteDatabase.class, "notes-db")
-                .allowMainThreadQueries()
-                .build();
-        loadNotes();
-
-        cameraLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() != RESULT_OK || pendingPhoto == null) {
-                        return;
-                    }
-                    Note note = new Note();
-                    note.title = getString(R.string.camera);
-                    note.content = pendingPhoto.getAbsolutePath();
-                    db.noteDao().insert(note);
-                    pendingPhoto = null;
-                    loadNotes();
-                });
-
-        btnCamera.setOnClickListener(v -> {
-            pendingPhoto = FileShare.newImageFile(this);
-            cameraLauncher.launch(FileShare.cameraIntent(this, pendingPhoto));
-        });
-
-        btnFetch.setOnClickListener(v -> fetchData());
+        // Register click listeners for all calculator buttons
+        int[] buttonIds = new int[]{
+                R.id.btnZero, R.id.btnOne, R.id.btnTwo, R.id.btnThree,
+                R.id.btnFour, R.id.btnFive, R.id.btnSix, R.id.btnSeven,
+                R.id.btnEight, R.id.btnNine, R.id.btnAdd, R.id.btnSubtract,
+                R.id.btnMultiply, R.id.btnDivide, R.id.btnClear, R.id.btnEquals
+        };
+        for (int id : buttonIds) {
+            MaterialButton btn = findViewById(id);
+            btn.setOnClickListener(this::onButtonClicked);
+        }
     }
 
-    private void loadNotes() {
-        List<Note> notes = db.noteDao().getAll();
-        noteAdapter.setNotes(notes);
-    }
-
-    private void fetchData() {
-        new AsyncTask<Void, Void, List<String>>() {
-            @Override
-            protected List<String> doInBackground(Void... voids) {
-                List<String> titles = new ArrayList<>();
-                OkHttpClient client = new OkHttpClient();
-                Request request = new Request.Builder()
-                        .url("https://jsonplaceholder.typicode.com/posts")
-                        .build();
-                try (Response response = client.newCall(request).execute()) {
-                    if (response.isSuccessful() && response.body() != null) {
-                        String json = response.body().string();
-                        String[] parts = json.split("\"title\"");
-                        for (int i = 1; i < parts.length && i <= 10; i++) {
-                            String title = parts[i].split(",")[0].replaceAll("[\\\\\"{}]", "").trim();
-                            titles.add(title);
-                        }
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-                return titles;
-            }
-
-            @Override
-            protected void onPostExecute(List<String> titles) {
-                if (titles.isEmpty()) {
-                    Toast.makeText(MainActivity.this, getString(R.string.fetch_error), Toast.LENGTH_SHORT).show();
+    private void onButtonClicked(View view) {
+        if (!(view instanceof MaterialButton)) return;
+        MaterialButton btn = (MaterialButton) view;
+        String txt = btn.getText().toString();
+        switch (view.getId()) {
+            case R.id.btnClear:
+                tvDisplay.setText("");
+                break;
+            case R.id.btnEquals:
+                String expression = tvDisplay.getText().toString();
+                if (expression.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.empty_expression), Toast.LENGTH_SHORT).show();
                     return;
                 }
-                List<Note> notes = new ArrayList<>();
-                for (String title : titles) {
-                    Note note = new Note();
-                    note.title = title;
-                    note.content = "";
-                    notes.add(note);
+                try {
+                    double result = evaluateExpression(expression);
+                    String resultStr = String.valueOf(result);
+                    tvDisplay.setText(resultStr);
+                    // Add to history
+                    historyList.add(0, expression + " = " + resultStr);
+                    historyAdapter.notifyItemInserted(0);
+                    rvHistory.scrollToPosition(0);
+                } catch (Exception e) {
+                    Toast.makeText(this, getString(R.string.error_evaluation), Toast.LENGTH_SHORT).show();
                 }
-                noteAdapter.setNotes(notes);
+                break;
+            default:
+                // Append digit or operator
+                tvDisplay.append(txt);
+                break;
+        }
+    }
+
+    /**
+     * Very simple evaluator supporting +, -, *, / with two operands.
+     * It does NOT handle operator precedence or parentheses – sufficient for a demo.
+     */
+    private double evaluateExpression(@NonNull String expr) throws IllegalArgumentException {
+        expr = expr.replaceAll("\\s+", ""); // remove spaces
+        char operator = 0;
+        int opPos = -1;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (c == '+' || c == '-' || c == '*' || c == '/') {
+                operator = c;
+                opPos = i;
+                break;
             }
-        }.execute();
-    }
-
-    @Entity
-    public static class Note {
-        @PrimaryKey(autoGenerate = true)
-        public int id;
-        public String title;
-        public String content;
-    }
-
-    @Dao
-    public interface NoteDao {
-        @Query("SELECT * FROM Note ORDER BY id DESC")
-        List<Note> getAll();
-
-        @Insert
-        void insert(Note note);
-    }
-
-    @Database(entities = {Note.class}, version = 1, exportSchema = false)
-    public abstract static class NoteDatabase extends RoomDatabase {
-        public abstract NoteDao noteDao();
-    }
-
-    public static class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
-
-        private List<Note> notes;
-
-        NoteAdapter(List<Note> notes) {
-            this.notes = notes;
         }
-
-        void setNotes(List<Note> notes) {
-            this.notes = notes;
-            notifyDataSetChanged();
+        if (opPos == -1) throw new IllegalArgumentException("No operator found");
+        double left = Double.parseDouble(expr.substring(0, opPos));
+        double right = Double.parseDouble(expr.substring(opPos + 1));
+        switch (operator) {
+            case '+':
+                return left + right;
+            case '-':
+                return left - right;
+            case '*':
+                return left * right;
+            case '/':
+                if (right == 0) throw new IllegalArgumentException("Division by zero");
+                return left / right;
+            default:
+                throw new IllegalArgumentException("Unsupported operator");
         }
+    }
 
+    // ---------- RecyclerView Adapter for History ----------
+    private static class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHolder> {
+        private final List<String> data;
+        HistoryAdapter(List<String> data) { this.data = data; }
+        @NonNull
         @Override
-        public NoteViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = LayoutInflater.from(parent.getContext())
-                    .inflate(android.R.layout.simple_list_item_2, parent, false);
-            return new NoteViewHolder(view);
+                    .inflate(R.layout.item_history, parent, false);
+            return new ViewHolder(view);
         }
-
         @Override
-        public void onBindViewHolder(NoteViewHolder holder, int position) {
-            Note note = notes.get(position);
-            holder.title.setText(note.title);
-            holder.content.setText(note.content);
+        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            holder.tvExpression.setText(data.get(position));
         }
-
         @Override
-        public int getItemCount() {
-            return notes.size();
-        }
-
-        static class NoteViewHolder extends RecyclerView.ViewHolder {
-            TextView title;
-            TextView content;
-
-            NoteViewHolder(View itemView) {
+        public int getItemCount() { return data.size(); }
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            final TextView tvExpression;
+            ViewHolder(@NonNull View itemView) {
                 super(itemView);
-                title = itemView.findViewById(android.R.id.text1);
-                content = itemView.findViewById(android.R.id.text2);
+                tvExpression = itemView.findViewById(R.id.tvExpression);
             }
         }
     }

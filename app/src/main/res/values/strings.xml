@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ملاحظاتي الذكية</string>
-    <string name="note_title">العنوان</string>
-    <string name="note_content">المحتوى</string>
-    <string name="add_note">إضافة ملاحظة</string>
-    <string name="save">حفظ</string>
-    <string name="cancel">إلغاء</string>
-    <string name="take_photo">التقط صورة</string>
-    <string name="pick_image">اختر صورة</string>
-    <string name="fetch_data">جلب البيانات</string>
-    <string name="nav_notes">الملاحظات</string>
-    <string name="nav_camera">الكاميرا</string>
-    <string name="nav_network">الإنترنت</string>
+    <string name="app_name">Simple Calculator</string>
+    <string name="empty_expression">الرجاء إدخال تعبير للّحساب</string>
+    <string name="error_evaluation">خطأ في تقييم التعبير</string>
 </resources>
