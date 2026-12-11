@@ -191,4 +191,24 @@ public class SmokeTest {
             }
         }
     }
+
+    /** A button the user cannot see or press is a blank screen: it must have a real size. */
+    @Test
+    public void buttonsAreActuallyVisible() {
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        Activity activity = controller.get();
+        int checked = 0;
+        for (View v : allViews(activity.getWindow().getDecorView())) {
+            if (!(v instanceof Button) || v.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            checked++;
+            if (v.getWidth() == 0 || v.getHeight() == 0) {
+                throw new AssertionError("button " + resourceName(v) + " measures " + v.getWidth() + "x"
+                        + v.getHeight() + ", so the user sees an empty screen. In a GridLayout the row and column "
+                        + "attributes must be in the app: namespace, not android:.");
+            }
+        }
+        System.out.println("BUTTONS visible=" + checked);
+    }
 }
