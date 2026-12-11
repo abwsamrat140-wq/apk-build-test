@@ -2,8 +2,6 @@ package com.mahmoud.app;
 
 import static org.junit.Assert.assertNotNull;
 
-import android.app.Activity;
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -17,7 +15,7 @@ import org.robolectric.annotation.Config;
 public class SmokeTest {
     @Test
     public void mainActivityLaunches() {
-        ActivityController<Activity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         assertNotNull(c.get());
     }
 }
