@@ -1,125 +1,161 @@
 package com.mahmoud.app;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-import androidx.room.*;
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.os.AsyncTask;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
-import com.google.android.material.button.MaterialButton;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.room.Dao;
+import androidx.room.Database;
+import androidx.room.Entity;
+import androidx.room.Insert;
+import androidx.room.PrimaryKey;
+import androidx.room.Query;
+import androidx.room.Room;
+import androidx.room.RoomDatabase;
+
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
 
     private RecyclerView recyclerView;
-    private NoteAdapter adapter;
+    private NoteAdapter noteAdapter;
     private NoteDatabase db;
-
-    private static final int REQUEST_IMAGE_CAPTURE = 1;
+    private File pendingPhoto;
+    private ActivityResultLauncher<Intent> cameraLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        recyclerView = findViewById(R.id.recycler_notes);
+        recyclerView = findViewById(R.id.recyclerView);
+        Button btnCamera = findViewById(R.id.btnCamera);
+        Button btnFetch = findViewById(R.id.btnFetch);
+
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new NoteAdapter();
-        recyclerView.setAdapter(adapter);
+        noteAdapter = new NoteAdapter(new ArrayList<>());
+        recyclerView.setAdapter(noteAdapter);
 
-        // Simple Room database (allowMainThreadQueries for demo only)
-        db = Room.databaseBuilder(getApplicationContext(),
-                NoteDatabase.class, "notes_db").allowMainThreadQueries().build();
-
+        db = Room.databaseBuilder(getApplicationContext(), NoteDatabase.class, "notes-db")
+                .allowMainThreadQueries()
+                .build();
         loadNotes();
 
-        MaterialButton btnCamera = findViewById(R.id.btn_camera);
-        btnCamera.setOnClickListener(v -> openCamera());
+        cameraLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || pendingPhoto == null) {
+                        return;
+                    }
+                    Note note = new Note();
+                    note.title = getString(R.string.camera);
+                    note.content = pendingPhoto.getAbsolutePath();
+                    db.noteDao().insert(note);
+                    pendingPhoto = null;
+                    loadNotes();
+                });
 
-        MaterialButton btnFetch = findViewById(R.id.btn_fetch);
-        btnFetch.setOnClickListener(v -> fetchDataFromInternet());
+        btnCamera.setOnClickListener(v -> {
+            pendingPhoto = FileShare.newImageFile(this);
+            cameraLauncher.launch(FileShare.cameraIntent(this, pendingPhoto));
+        });
+
+        btnFetch.setOnClickListener(v -> fetchData());
     }
 
     private void loadNotes() {
         List<Note> notes = db.noteDao().getAll();
-        adapter.setNotes(notes);
+        noteAdapter.setNotes(notes);
     }
 
-    private void openCamera() {
-        Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-        if (takePictureIntent.resolveActivity(getPackageManager()) != null) {
-            startActivityForResult(takePictureIntent, REQUEST_IMAGE_CAPTURE);
-        } else {
-            Toast.makeText(this, getString(R.string.camera_not_available), Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void fetchDataFromInternet() {
-        // Placeholder for network call – replace with Retrofit/Volley in production
+    private void fetchData() {
         new AsyncTask<Void, Void, List<String>>() {
             @Override
             protected List<String> doInBackground(Void... voids) {
-                try { Thread.sleep(2000); } catch (InterruptedException e) { /* ignore */ }
-                return java.util.Arrays.asList("عنصر 1", "عنصر 2", "عنصر 3");
+                List<String> titles = new ArrayList<>();
+                OkHttpClient client = new OkHttpClient();
+                Request request = new Request.Builder()
+                        .url("https://jsonplaceholder.typicode.com/posts")
+                        .build();
+                try (Response response = client.newCall(request).execute()) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        String json = response.body().string();
+                        String[] parts = json.split("\"title\"");
+                        for (int i = 1; i < parts.length && i <= 10; i++) {
+                            String title = parts[i].split(",")[0].replaceAll("[\\\\\"{}]", "").trim();
+                            titles.add(title);
+                        }
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                return titles;
             }
 
             @Override
-            protected void onPostExecute(List<String> data) {
-                Toast.makeText(MainActivity.this, "تم جلب البيانات", Toast.LENGTH_SHORT).show();
-                // In a real app you would show this data in another RecyclerView or Activity
+            protected void onPostExecute(List<String> titles) {
+                if (titles.isEmpty()) {
+                    Toast.makeText(MainActivity.this, getString(R.string.fetch_error), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                List<Note> notes = new ArrayList<>();
+                for (String title : titles) {
+                    Note note = new Note();
+                    note.title = title;
+                    note.content = "";
+                    notes.add(note);
+                }
+                noteAdapter.setNotes(notes);
             }
         }.execute();
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_IMAGE_CAPTURE && resultCode == RESULT_OK) {
-            // For demo we just show a toast. Real implementation would handle the Bitmap.
-            Toast.makeText(this, getString(R.string.photo_captured), Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    // ---------- Room entities & DAO ----------
     @Entity
     public static class Note {
         @PrimaryKey(autoGenerate = true)
         public int id;
-
-        @ColumnInfo(name = "title")
         public String title;
-
-        @ColumnInfo(name = "content")
         public String content;
     }
 
     @Dao
     public interface NoteDao {
-        @Query("SELECT * FROM note")
+        @Query("SELECT * FROM Note ORDER BY id DESC")
         List<Note> getAll();
 
         @Insert
         void insert(Note note);
     }
 
-    @Database(entities = {Note.class}, version = 1)
+    @Database(entities = {Note.class}, version = 1, exportSchema = false)
     public abstract static class NoteDatabase extends RoomDatabase {
         public abstract NoteDao noteDao();
     }
 
-    // ---------- RecyclerView Adapter ----------
-    private static class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
-        private List<Note> notes = new ArrayList<>();
+    public static class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
+
+        private List<Note> notes;
+
+        NoteAdapter(List<Note> notes) {
+            this.notes = notes;
+        }
 
         void setNotes(List<Note> notes) {
             this.notes = notes;
