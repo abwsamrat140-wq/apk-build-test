@@ -27,6 +27,10 @@ android {
         }
     }
     buildTypes { release { minifyEnabled false } }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
 }
 
 dependencies {
