@@ -9,7 +9,9 @@ SRC="${1:-app}"
 OUT="$SRC/out"
 KS="${KS_PATH:-$PWD/debug.keystore}"
 
-if [ ! -f "$KS" ]; then
+if [ -n "$KEYSTORE_B64" ]; then
+  echo "$KEYSTORE_B64" | base64 -d > "$KS"
+elif [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
     -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=App,O=Me,C=EG"
 fi
@@ -23,7 +25,7 @@ javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -d "$OUT/
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-"$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:${KS_PASS:-android}" --key-pass "pass:${KS_PASS:-android}" \
   --out "$SRC/app-signed.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$SRC/app-signed.apk"
 echo "built: $SRC/app-signed.apk ($(stat -c %s "$SRC/app-signed.apk") bytes)"
