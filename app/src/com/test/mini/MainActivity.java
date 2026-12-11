@@ -1,22 +1,20 @@
 package com.test.mini;
 
 import android.os.Bundle;
+import android.content.Context;
+import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
-import android.widget.TextView;
-import android.widget.LinearLayout;
-import android.view.Gravity;
 
 public class MainActivity extends AppCompatActivity {
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        TextView tv = new TextView(this);
-        tv.setText("تجربة تطبيق الاختبار");
-        tv.setTextSize(24);
-        layout.addView(tv);
-        setContentView(layout);
+        setContentView(R.layout.activity_main);
+
+        // Example usage of Context
+        Context context = this;
+        Toast.makeText(context, "Welcome to the test app!", Toast.LENGTH_SHORT).show();
     }
 }
