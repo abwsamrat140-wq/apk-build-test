@@ -2,129 +2,82 @@ package com.test.mini;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.text.InputType;
+import android.widget.ListView;
+
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 
-    private EditText etNumber1, etNumber2;
-    private TextView tvResult;
+    private EditText editText;
+    private Button addButton;
+    private ListView listView;
+    private ArrayAdapter<String> adapter;
+    private ArrayList<String> notes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        notes = new ArrayList<>();
+
         // Root layout
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int padding = dpToPx(16);
-        root.setPadding(padding, padding, padding, padding);
+        root.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // First number input
-        etNumber1 = new EditText(this);
-        etNumber1.setHint("Number 1");
-        etNumber1.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        root.addView(etNumber1, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        // EditText for note input
+        editText = new EditText(this);
+        editText.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        editText.setHint("اكتب ملاحظة هنا");
+        root.addView(editText);
 
-        // Second number input
-        etNumber2 = new EditText(this);
-        etNumber2.setHint("Number 2");
-        etNumber2.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        root.addView(etNumber2, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        // Button to add note
+        addButton = new Button(this);
+        addButton.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        addButton.setText("إضافة");
+        root.addView(addButton);
 
-        // Buttons row
-        LinearLayout buttonRow = new LinearLayout(this);
-        buttonRow.setOrientation(LinearLayout.HORIZONTAL);
-        buttonRow.setWeightSum(4);
-        root.addView(buttonRow, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        // ListView to display notes
+        listView = new ListView(this);
+        LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0);
+        listParams.weight = 1; // take remaining space
+        listView.setLayoutParams(listParams);
+        root.addView(listView);
 
-        // Operation buttons
-        addOperationButton(buttonRow, "+");
-        addOperationButton(buttonRow, "-");
-        addOperationButton(buttonRow, "*");
-        addOperationButton(buttonRow, "/");
+        // Adapter for ListView
+        adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_list_item_1,
+                notes);
+        listView.setAdapter(adapter);
 
-        // Result display
-        tvResult = new TextView(this);
-        tvResult.setTextSize(18);
-        tvResult.setPadding(0, dpToPx(16), 0, 0);
-        root.addView(tvResult, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        setContentView(root);
-    }
-
-    private void addOperationButton(LinearLayout parent, final String op) {
-        Button btn = new Button(this);
-        btn.setText(op);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1);
-        btn.setLayoutParams(lp);
-        btn.setOnClickListener(new View.OnClickListener() {
+        // Button click listener
+        addButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                calculate(op);
+                String note = editText.getText().toString().trim();
+                if (!TextUtils.isEmpty(note)) {
+                    notes.add(note);
+                    adapter.notifyDataSetChanged();
+                    editText.setText("");
+                }
             }
         });
-        parent.addView(btn);
-    }
 
-    private void calculate(String op) {
-        String s1 = etNumber1.getText().toString();
-        String s2 = etNumber2.getText().toString();
-
-        if (s1.isEmpty() || s2.isEmpty()) {
-            tvResult.setText("Please enter both numbers");
-            return;
-        }
-
-        try {
-            double n1 = Double.parseDouble(s1);
-            double n2 = Double.parseDouble(s2);
-            double result;
-
-            switch (op) {
-                case "+":
-                    result = n1 + n2;
-                    break;
-                case "-":
-                    result = n1 - n2;
-                    break;
-                case "*":
-                    result = n1 * n2;
-                    break;
-                case "/":
-                    if (n2 == 0) {
-                        tvResult.setText("Cannot divide by zero");
-                        return;
-                    }
-                    result = n1 / n2;
-                    break;
-                default:
-                    result = 0;
-            }
-
-            tvResult.setText("Result: " + result);
-        } catch (NumberFormatException e) {
-            tvResult.setText("Invalid number");
-        }
-    }
-
-    private int dpToPx(int dp) {
-        float density = getResources().getDisplayMetrics().density;
-        return Math.round(dp * density);
+        setContentView(root);
     }
 }
