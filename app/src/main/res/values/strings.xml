@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MahmoudApp</string>
-    <string name="button_label">Click Me</string>
+    <string name="app_name">ملاحظاتي</string>
+    <string name="camera">التقاط صورة</string>
+    <string name="fetch_data">جلب البيانات</string>
+    <string name="fetch_error">فشل في جلب البيانات</string>
+    <string name="note_title">عنوان الملاحظة</string>
+    <string name="note_content">محتوى الملاحظة</string>
 </resources>
