@@ -72,6 +72,7 @@ public class SmokeTest {
         Activity activity = controller.get();
         ShadowActivity shadow = Shadows.shadowOf(activity);
         View camera = findCameraButton(activity.getWindow().getDecorView());
+        System.out.println("CAMERA probe found=" + (camera != null));
         if (camera == null) {
             return; // this app has no camera button
         }
@@ -99,6 +100,7 @@ public class SmokeTest {
         }
         for (View view : clickable) {
             String haystack = (text(view) + " " + resourceName(view)).toLowerCase(Locale.ROOT);
+            System.out.println("CAMERA candidate text=" + text(view) + " id=" + resourceName(view));
             if (haystack.contains("camera") || haystack.contains("photo") || haystack.contains("capture")
                     || haystack.contains("\u0643\u0627\u0645\u064A\u0631\u0627")
                     || haystack.contains("\u0635\u0648\u0631\u0629")
