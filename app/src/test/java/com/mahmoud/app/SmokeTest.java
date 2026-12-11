@@ -138,4 +138,57 @@ public class SmokeTest {
         }
         return out;
     }
+
+    /** A blank first screen is a bug: the user must see something when the app opens. */
+    @Test
+    public void firstScreenIsNotEmpty() {
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        Activity activity = controller.get();
+        android.view.View content = activity.findViewById(android.R.id.content);
+        assertNotNull("the activity has no content view at all", content);
+        if (!(content instanceof android.view.ViewGroup)) {
+            throw new AssertionError("the content view is not a container, the layout did not inflate");
+        }
+        android.view.ViewGroup group = (android.view.ViewGroup) content;
+        assertTrue("the content view has no children, the layout never inflated", group.getChildCount() > 0);
+
+        StringBuilder tree = new StringBuilder();
+        int[] seen = new int[]{0, 0};
+        dump(group, 0, tree, seen);
+        System.out.println("FIRSTSCREEN children=" + group.getChildCount() + " textViews=" + seen[0] + " buttons=" + seen[1]);
+        System.out.println("FIRSTSCREEN tree:\n" + tree.toString());
+
+        assertTrue("no visible TextView or RecyclerView on the first screen", seen[0] > 0);
+        assertTrue("the first screen has nothing the user can read or press", seen[0] + seen[1] > 0);
+    }
+
+    private static void dump(android.view.View v, int depth, StringBuilder out, int[] seen) {
+        StringBuilder pad = new StringBuilder();
+        for (int i = 0; i < depth; i++) {
+            pad.append("  ");
+        }
+        String label = v.getClass().getSimpleName();
+        String text = "";
+        if (v instanceof android.widget.TextView) {
+            CharSequence t = ((android.widget.TextView) v).getText();
+            text = t == null ? "" : t.toString();
+            if (v.isShown()) {
+                seen[0]++;
+            }
+        }
+        if (v instanceof android.widget.Button && v.isShown()) {
+            seen[1]++;
+        }
+        out.append(pad).append(label).append(" w=").append(v.getWidth()).append(" h=").append(v.getHeight());
+        if (!text.isEmpty()) {
+            out.append(" text=\"").append(text.length() > 40 ? text.substring(0, 40) : text).append("\"");
+        }
+        out.append("\n");
+        if (depth < 6 && v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                dump(g.getChildAt(i), depth + 1, out, seen);
+            }
+        }
+    }
 }
