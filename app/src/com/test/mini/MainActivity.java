@@ -1,105 +1,130 @@
 package com.test.mini;
 
 import android.app.Activity;
-import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.text.InputType;
 
 public class MainActivity extends Activity {
 
-    private static final String PREFS_NAME = "counter_prefs";
-    private static final String KEY_COUNT = "count";
-
-    private TextView counterTextView;
-    private int count;
+    private EditText etNumber1, etNumber2;
+    private TextView tvResult;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        count = prefs.getInt(KEY_COUNT, 0);
+        // Root layout
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int padding = dpToPx(16);
+        root.setPadding(padding, padding, padding, padding);
 
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setGravity(Gravity.CENTER);
-        rootLayout.setBackgroundColor(Color.parseColor("#101418"));
-        rootLayout.setPadding(32, 32, 32, 32);
+        // First number input
+        etNumber1 = new EditText(this);
+        etNumber1.setHint("Number 1");
+        etNumber1.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        root.addView(etNumber1, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        counterTextView = new TextView(this);
-        counterTextView.setTextSize(48);
-        counterTextView.setTextColor(Color.WHITE);
-        counterTextView.setGravity(Gravity.CENTER);
-        counterTextView.setText(getCounterLabel());
+        // Second number input
+        etNumber2 = new EditText(this);
+        etNumber2.setHint("Number 2");
+        etNumber2.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        root.addView(etNumber2, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(
+        // Buttons row
+        LinearLayout buttonRow = new LinearLayout(this);
+        buttonRow.setOrientation(LinearLayout.HORIZONTAL);
+        buttonRow.setWeightSum(4);
+        root.addView(buttonRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // Operation buttons
+        addOperationButton(buttonRow, "+");
+        addOperationButton(buttonRow, "-");
+        addOperationButton(buttonRow, "*");
+        addOperationButton(buttonRow, "/");
+
+        // Result display
+        tvResult = new TextView(this);
+        tvResult.setTextSize(18);
+        tvResult.setPadding(0, dpToPx(16), 0, 0);
+        root.addView(tvResult, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        setContentView(root);
+    }
+
+    private void addOperationButton(LinearLayout parent, final String op) {
+        Button btn = new Button(this);
+        btn.setText(op);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        tvParams.bottomMargin = 64;
-        rootLayout.addView(counterTextView, tvParams);
-
-        LinearLayout buttonLayout = new LinearLayout(this);
-        buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
-        buttonLayout.setGravity(Gravity.CENTER);
-
-        Button incrementButton = new Button(this);
-        incrementButton.setText("+1");
-        incrementButton.setTextColor(Color.WHITE);
-        incrementButton.setBackgroundColor(Color.parseColor("#2A2F35"));
-        incrementButton.setOnClickListener(new View.OnClickListener() {
+                1);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                count++;
-                updateUI();
+                calculate(op);
             }
         });
+        parent.addView(btn);
+    }
 
-        Button resetButton = new Button(this);
-        resetButton.setText("Reset");
-        resetButton.setTextColor(Color.WHITE);
-        resetButton.setBackgroundColor(Color.parseColor("#2A2F35"));
-        resetButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                count = 0;
-                updateUI();
+    private void calculate(String op) {
+        String s1 = etNumber1.getText().toString();
+        String s2 = etNumber2.getText().toString();
+
+        if (s1.isEmpty() || s2.isEmpty()) {
+            tvResult.setText("Please enter both numbers");
+            return;
+        }
+
+        try {
+            double n1 = Double.parseDouble(s1);
+            double n2 = Double.parseDouble(s2);
+            double result;
+
+            switch (op) {
+                case "+":
+                    result = n1 + n2;
+                    break;
+                case "-":
+                    result = n1 - n2;
+                    break;
+                case "*":
+                    result = n1 * n2;
+                    break;
+                case "/":
+                    if (n2 == 0) {
+                        tvResult.setText("Cannot divide by zero");
+                        return;
+                    }
+                    result = n1 / n2;
+                    break;
+                default:
+                    result = 0;
             }
-        });
 
-        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        btnParams.leftMargin = 16;
-        btnParams.rightMargin = 16;
-
-        buttonLayout.addView(incrementButton, btnParams);
-        buttonLayout.addView(resetButton, btnParams);
-
-        rootLayout.addView(buttonLayout);
-
-        setContentView(rootLayout);
+            tvResult.setText("Result: " + result);
+        } catch (NumberFormatException e) {
+            tvResult.setText("Invalid number");
+        }
     }
 
-    private String getCounterLabel() {
-        return "العدد: " + count;
-    }
-
-    private void updateUI() {
-        counterTextView.setText(getCounterLabel());
-        saveCount();
-    }
-
-    private void saveCount() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        SharedPreferences.Editor editor = prefs.edit();
-        editor.putInt(KEY_COUNT, count);
-        editor.apply();
+    private int dpToPx(int dp) {
+        float density = getResources().getDisplayMetrics().density;
+        return Math.round(dp * density);
     }
 }
