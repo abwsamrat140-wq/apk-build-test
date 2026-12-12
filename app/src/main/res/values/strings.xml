@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Simple Calculator</string>
-    <string name="empty_expression">الرجاء إدخال تعبير للّحساب</string>
-    <string name="error_evaluation">خطأ في تقييم التعبير</string>
+    <string name="app_name">Digital Clock</string>
+    <string name="use_12_hour">Switch to 12‑hour</string>
+    <string name="use_24_hour">Switch to 24‑hour</string>
 </resources>
