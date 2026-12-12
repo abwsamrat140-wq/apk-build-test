@@ -76,6 +76,6 @@ jobs:
           OK=false
           if [ "${{ job.status }}" = "success" ]; then OK=true; fi
           printf '{"k":"%s","run":"%s","ok":%s}' "$NOTIFY_KEY" "${{ github.run_id }}" "$OK" > /tmp/notify.json
-          curl -s -L --max-time 90 -X POST -H "Content-Type: application/json" \
+          curl -s -L --max-time 300 -X POST -H "Content-Type: application/json" \
             "https://script.google.com/macros/s/AKfycbw88qeVJfUXOLFkeoOJXgIfKP6zk9GQXgmL7C3PaeBO6hV1NRPm6b-tVxSRwpOEeQ/exec?buildnotify=1" \
             --data-binary @/tmp/notify.json | head -c 500
