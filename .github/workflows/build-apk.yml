@@ -67,3 +67,15 @@ jobs:
           curl -sf -X POST -H "Authorization: Bearer $TOK" -H "Content-Type: application/vnd.android.package-archive" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=app-signed.apk" --data-binary @app-signed.apk > /dev/null
           echo "published $TAG to $REPO"
           echo "link: https://github.com/$REPO/releases/latest/download/app-signed.apk"
+      - name: Notify the bot
+        if: always()
+        env:
+          NOTIFY_KEY: ${{ secrets.BUILD_NOTIFY_KEY }}
+        run: |
+          if [ -z "$NOTIFY_KEY" ]; then echo "no notify key, skipping"; exit 0; fi
+          OK=false
+          if [ "${{ job.status }}" = "success" ]; then OK=true; fi
+          printf '{"k":"%s","run":"%s","ok":%s}' "$NOTIFY_KEY" "${{ github.run_id }}" "$OK" > /tmp/notify.json
+          curl -s -L --max-time 90 -X POST -H "Content-Type: application/json" \
+            "https://script.google.com/macros/s/AKfycbw88qeVJfUXOLFkeoOJXgIfKP6zk9GQXgmL7C3PaeBO6hV1NRPm6b-tVxSRwpOEeQ/exec?buildnotify=1" \
+            --data-binary @/tmp/notify.json | head -c 500
